@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:yatos/config/app_colors.dart';
+import 'package:yatos/features/user/my_bookings/controller/my_bookings_controller.dart';
+import 'package:yatos/features/user/my_bookings/model/user_booking.dart';
+import 'package:yatos/features/user/my_bookings/view/user_booking_details_screen.dart';
+import 'package:yatos/services/app_theme_service.dart';
+
+class MyBookingsScreen extends StatelessWidget {
+  const MyBookingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Get.find<AppThemeService>();
+    final c = Get.put(MyBookingsController());
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Container(
+        color: const Color(0xFFEFEEFD),
+        child: SafeArea(
+          bottom: false,
+          child: Container(
+            color: Colors.white,
+            child: Column(
+              children: [
+                // ───── Header ─────
+                Container(
+                  width: double.infinity,
+                  color: const Color(0xFFEFEEFD),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  child: Text('My Booking',
+                      style: GoogleFonts.poppins(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.black)),
+                ),
+
+                // ───── Active / Past tab ─────
+                Obx(() => Row(
+                  children: [
+                    _tab(theme, c, 'Active', 0),
+                    _tab(theme, c, 'Past', 1),
+                  ],
+                )),
+
+                // ───── List ─────
+                Expanded(
+                  child: Obx(() {
+                    final list =
+                    c.tabIndex.value == 0 ? c.active : c.past;
+                    if (list.isEmpty) {
+                      return _emptyState(c.tabIndex.value == 0);
+                    }
+                    return ListView.builder(
+                      padding:
+                      const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) =>
+                          _bookingCard(theme, c, list[i]),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(AppThemeService theme, MyBookingsController c,
+      String label, int index) {
+    final selected = c.tabIndex.value == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => c.changeTab(index),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Text(label,
+                style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color:
+                    selected ? theme.primary : AppColors.grey)),
+            const SizedBox(height: 10),
+            Container(
+              height: 1.5,
+              color: selected
+                  ? theme.primary
+                  : const Color(0xFFE6E6E6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bookingCard(AppThemeService theme, MyBookingsController c,
+      UserBooking b) {
+    return GestureDetector(
+      onTap: () =>
+          Get.to(() => UserBookingDetailsScreen(booking: b)),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF9F9F9),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ছবি + নাম + status
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    b.boatImage,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 80,
+                      height: 80,
+                      color: const Color(0xFFE6E6E6),
+                      child: const Icon(Icons.sailing,
+                          color: AppColors.grey),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.boatTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.black)),
+                      const SizedBox(height: 8),
+                      _statusBadge(c, b),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Booking Date + Arrival Time
+            Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                      child:
+                      _pair('Booking Date', b.bookingDate)),
+                  const SizedBox(width: 12),
+                  _dottedLine(),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child:
+                      _pair('Arrival Time', b.arrivalTime)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            _line('Booking ID', b.bookingId),
+            const SizedBox(height: 8),
+            _line('Number of passengers', '${b.passengers}'),
+            const SizedBox(height: 8),
+            _line('Rental type', b.rentalType),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState(bool isActive) {
+    return Center(
+      child: Text(
+        isActive
+            ? "You don't have any bookings yet.\nBrowse our fleet and find your perfect boat."
+            : 'No past bookings yet.',
+        textAlign: TextAlign.center,
+        style: GoogleFonts.poppins(
+            fontSize: 14, color: AppColors.grey, height: 1.5),
+      ),
+    );
+  }
+
+  Widget _dottedLine() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(
+        6,
+            (_) => Container(
+          width: 1.5,
+          height: 3,
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          color: const Color(0xFFCFCFCF),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusBadge(
+      MyBookingsController c, UserBooking b) {
+    final color = c.statusColor(b.status);
+    return Container(
+      padding:
+      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(b.statusLabel,
+          style: GoogleFonts.poppins(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: color)),
+    );
+  }
+
+  Widget _pair(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: GoogleFonts.poppins(
+                fontSize: 14, color: AppColors.textColor2)),
+        const SizedBox(height: 2),
+        Text(value,
+            style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.black)),
+      ],
+    );
+  }
+
+  Widget _line(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: GoogleFonts.poppins(
+                fontSize: 14, color: AppColors.textColor)),
+        Text(value,
+            style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.black)),
+      ],
+    );
+  }
+}
